@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="myreports-screen" style="flex: 1; overflow-y: auto; padding: 16px; padding-bottom: 80px;">
+    <h2 style="margin: 0 0 16px; font-size: 20px; font-weight: 800; color: #1A1A1A;">
+        {{ t.myReportsTitle }}
+    </h2>
+    
+    {% if reports|length == 0 %}
+    <div style="text-align: center; padding: 50px 20px; color: #AAAAAA; font-size: 14px;">
+        <div style="font-size: 40px; margin-bottom: 12px;">📋</div>
+        {{ t.noReports }}
+    </div>
+    {% else %}
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+        {% for report in reports %}
+        <div style="background: white; border-radius: 12px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); border-left: 3px solid 
+            {% if report.type == 'Electricity' %}#F44336
+            {% elif report.type == 'Water' %}#2196F3
+            {% elif report.type == 'Road' %}#FF9800
+            {% else %}#9C27B0{% endif %}">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 22px;">
+                    {% if report.type == 'Electricity' %}⚡
+                    {% elif report.type == 'Water' %}💧
+                    {% elif report.type == 'Road' %}🚧
+                    {% else %}📋{% endif %}
+                </span>
+                <div>
+                    <div style="font-weight: 700; font-size: 13px;">{{ report.type }} fault</div>
+                    <div style="font-size: 11px; color: #777;">{{ report.location }}</div>
+                    <div style="font-size: 10px; color: #999; margin-top: 4px;">{{ report.created_at|date:"M d, H:i" }}</div>
+                </div>
+                <span style="margin-left: auto; font-size: 10px; font-weight: 700; padding: 4px 9px; border-radius: 12px; background: 
+                    {% if report.status == 'Submitted' %}#9C27B018
+                    {% elif report.status == 'Acknowledged' %}#FF980018
+                    {% elif report.status == 'In Progress' %}#2196F318
+                    {% else %}#4CAF5018{% endif %}; color: 
+                    {% if report.status == 'Submitted' %}#9C27B0
+                    {% elif report.status == 'Acknowledged' %}#FF9800
+                    {% elif report.status == 'In Progress' %}#2196F3
+                    {% else %}#4CAF50{% endif %};">
+                    {{ report.status }}
+                </span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

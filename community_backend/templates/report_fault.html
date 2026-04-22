@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="report-screen">
+    <div class="report-container">
+        <button class="back-btn" onclick="history.back()">{{ t.back }}</button>
+        
+        <h2 class="report-title">{{ t.reportFault }}</h2>
+        <p class="report-subtitle">Help your community by reporting issues in your area.</p>
+        
+        <form method="POST" action="{% url 'submit_report' %}" id="reportForm">
+            {% csrf_token %}
+            
+            <!-- Fault Type Selection -->
+            <div class="form-group">
+                <div class="form-label">{{ t.selectFaultType }}</div>
+                <div class="type-grid">
+                    <button type="button" class="type-option" data-type="Electricity">
+                        <span class="type-icon">⚡</span>
+                        <span>Electricity</span>
+                    </button>
+                    <button type="button" class="type-option" data-type="Water">
+                        <span class="type-icon">💧</span>
+                        <span>Water</span>
+                    </button>
+                    <button type="button" class="type-option" data-type="Road">
+                        <span class="type-icon">🚧</span>
+                        <span>Road</span>
+                    </button>
+                    <button type="button" class="type-option" data-type="Other">
+                        <span class="type-icon">📋</span>
+                        <span>Other</span>
+                    </button>
+                </div>
+                <input type="hidden" name="type" id="selectedType" required>
+            </div>
+            
+            <!-- Location -->
+            <div class="location-card">
+                <span>📍</span>
+                <div>
+                    <div class="location-title">{{ t.locationAuto }}</div>
+                    <div class="location-sub">Soweto, Johannesburg (GPS active)</div>
+                </div>
+                <span class="live-badge">✓ Live</span>
+            </div>
+            
+            <!-- Description -->
+            <textarea name="description" class="description-input" 
+                      placeholder="{{ t.descPlaceholder }}"></textarea>
+            
+            <!-- Photo Upload -->
+            <button type="button" class="photo-btn" id="photoBtn">
+                📷 {{ t.addPhoto }}
+            </button>
+            <input type="file" id="photoInput" accept="image/*" style="display: none;">
+            
+            <!-- Submit Button -->
+            <button type="submit" class="submit-btn" id="submitBtn" disabled>
+                {{ t.submit }}
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Type selection
+    let selectedType = null;
+    document.querySelectorAll('.type-option').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.type-option').forEach(b => b.classList.remove('selected'));
+            this.classList.add('selected');
+            selectedType = this.dataset.type;
+            document.getElementById('selectedType').value = selectedType;
+            document.getElementById('submitBtn').disabled = false;
+        });
+    });
+    
+    // Photo upload
+    document.getElementById('photoBtn').addEventListener('click', function() {
+        document.getElementById('photoInput').click();
+    });
+    document.getElementById('photoInput').addEventListener('change', function(e) {
+        if (e.target.files.length > 0) {
+            document.getElementById('photoBtn').innerHTML = '✅ Photo added';
+            document.getElementById('photoBtn').style.background = '#E8F5E9';
+        }
+    });
+</script>
+{% endblock %}

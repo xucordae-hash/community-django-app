@@ -1,0 +1,364 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="map-screen">
+    <div id="map" style="height: 100%; width: 100%;"></div>
+    
+    <!-- Map Controls Overlay -->
+    <div class="map-controls">
+        <button class="map-locate-btn" id="locateBtn" title="Find my location">
+            📍
+        </button>
+        <div class="map-legend">
+            <div class="legend-item">
+                <span class="legend-marker" style="background: #F44336;"></span>
+                <span>Electricity</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-marker" style="background: #2196F3;"></span>
+                <span>Water</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-marker" style="background: #FF9800;"></span>
+                <span>Road</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-marker" style="background: #9C27B0;"></span>
+                <span>Other</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Leaflet CSS and JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+    .map-screen {
+        position: relative;
+        height: 100%;
+        width: 100%;
+    }
+    
+    #map {
+        height: 100%;
+        width: 100%;
+        background: #e8eaf6;
+    }
+    
+    .map-controls {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        z-index: 1000;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .map-locate-btn {
+        width: 44px;
+        height: 44px;
+        background: white;
+        border: none;
+        border-radius: 50%;
+        font-size: 20px;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        transition: transform 0.15s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .map-locate-btn:active {
+        transform: scale(0.95);
+    }
+    
+    .map-legend {
+        background: white;
+        padding: 10px;
+        border-radius: 8px;
+        font-size: 11px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        min-width: 100px;
+    }
+    
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+    }
+    
+    .legend-item:last-child {
+        margin-bottom: 0;
+    }
+    
+    .legend-marker {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+    
+    .fault-popup {
+        font-family: 'DM Sans', sans-serif;
+        padding: 5px;
+    }
+    
+    .fault-popup strong {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 14px;
+    }
+    
+    .fault-popup p {
+        margin: 3px 0;
+        font-size: 12px;
+    }
+    
+    .fault-popup .status {
+        display: inline-block;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 10px;
+        font-weight: bold;
+        margin-top: 5px;
+    }
+</style>
+
+<script>
+    let map;
+    let markers = [];
+    let userMarker;
+    
+    // Soweto coordinates (centered on Vilakazi Street)
+    const SOWETO_CENTER = [-26.2485, 27.8540];
+    const DEFAULT_ZOOM = 13;
+    
+    // Sample fault data (would come from your API)
+    const faultLocations = [
+        { lat: -26.2385, lng: 27.8540, type: 'Electricity', title: 'Transformer sparking', status: 'In Progress', address: 'Vilakazi St, Soweto' },
+        { lat: -26.2485, lng: 27.8640, type: 'Water', title: 'Water leak', status: 'Acknowledged', address: 'Main St, Soweto' },
+        { lat: -26.2585, lng: 27.8440, type: 'Road', title: 'Pothole', status: 'Submitted', address: 'Khumalo Rd, Soweto' },
+        { lat: -26.2285, lng: 27.8640, type: 'Electricity', title: 'Power outage', status: 'In Progress', address: 'Dube St, Soweto' },
+        { lat: -26.2685, lng: 27.8540, type: 'Water', title: 'No water supply', status: 'Resolved', address: 'Chris Hani Rd' },
+        { lat: -26.2400, lng: 27.8300, type: 'Road', title: 'Sinkhole', status: 'Acknowledged', address: 'Orlando East' },
+        { lat: -26.2600, lng: 27.8700, type: 'Electricity', title: 'Fallen power line', status: 'Submitted', address: 'Mofolo North' }
+    ];
+    
+    // Get color based on fault type
+    function getMarkerColor(type) {
+        const colors = {
+            'Electricity': '#F44336',
+            'Water': '#2196F3',
+            'Road': '#FF9800',
+            'Other': '#9C27B0'
+        };
+        return colors[type] || '#757575';
+    }
+    
+    // Create custom marker icon
+    function createCustomIcon(color) {
+        return L.divIcon({
+            className: 'custom-marker',
+            html: `<div style="
+                width: 24px;
+                height: 24px;
+                background: ${color};
+                border: 3px solid white;
+                border-radius: 50%;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+                cursor: pointer;
+            "></div>`,
+            iconSize: [24, 24],
+            popupAnchor: [0, -12]
+        });
+    }
+    
+    // Initialize map
+    function initMap() {
+        map = L.map('map').setView(SOWETO_CENTER, DEFAULT_ZOOM);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CartoDB',
+            subdomains: 'abcd',
+            maxZoom: 19,
+            minZoom: 11
+        }).addTo(map);
+        
+        // Add fault markers
+        addFaultMarkers();
+        
+        // Add locate button functionality
+        document.getElementById('locateBtn').addEventListener('click', locateUser);
+    }
+    
+    // Add fault markers to map
+    function addFaultMarkers() {
+        faultLocations.forEach(fault => {
+            const color = getMarkerColor(fault.type);
+            const icon = createCustomIcon(color);
+            
+            const marker = L.marker([fault.lat, fault.lng], { icon: icon })
+                .addTo(map)
+                .bindPopup(`
+                    <div class="fault-popup">
+                        <strong>${fault.type === 'Electricity' ? '⚡' : fault.type === 'Water' ? '💧' : fault.type === 'Road' ? '🚧' : '📋'} ${fault.title}</strong>
+                        <p>📍 ${fault.address}</p>
+                        <p>Status: <span class="status" style="background: ${color}20; color: ${color}">${fault.status}</span></p>
+                    </div>
+                `);
+            
+            markers.push(marker);
+        });
+    }
+    
+    // Locate user and show on map
+    function locateUser() {
+        if ('geolocation' in navigator) {
+            document.getElementById('locateBtn').style.opacity = '0.6';
+            document.getElementById('locateBtn').style.transform = 'scale(0.95)';
+            
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const userLat = position.coords.latitude;
+                    const userLng = position.coords.longitude;
+                    
+                    // Remove existing user marker
+                    if (userMarker) {
+                        map.removeLayer(userMarker);
+                    }
+                    
+                    // Add user location marker
+                    const userIcon = L.divIcon({
+                        html: `<div style="
+                            width: 16px;
+                            height: 16px;
+                            background: #4285F4;
+                            border: 3px solid white;
+                            border-radius: 50%;
+                            box-shadow: 0 0 0 2px #4285F4;
+                        "></div>`,
+                        iconSize: [16, 16]
+                    });
+                    
+                    userMarker = L.marker([userLat, userLng], { icon: userIcon })
+                        .addTo(map)
+                        .bindPopup('<strong>📍 You are here</strong>')
+                        .openPopup();
+                    
+                    // Center map on user location
+                    map.setView([userLat, userLng], 15);
+                    
+                    document.getElementById('locateBtn').style.opacity = '1';
+                    document.getElementById('locateBtn').style.transform = 'scale(1)';
+                    
+                    // Optional: Show radius circle
+                    const circle = L.circle([userLat, userLng], {
+                        color: '#4285F4',
+                        fillColor: '#4285F4',
+                        fillOpacity: 0.1,
+                        radius: 1000
+                    }).addTo(map);
+                    
+                    // Remove circle after 5 seconds
+                    setTimeout(() => {
+                        map.removeLayer(circle);
+                    }, 5000);
+                },
+                (error) => {
+                    console.error('Geolocation error:', error);
+                    document.getElementById('locateBtn').style.opacity = '1';
+                    document.getElementById('locateBtn').style.transform = 'scale(1)';
+                    
+                    let errorMsg = 'Could not find your location. ';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMsg += 'Please allow location access.';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMsg += 'Location information unavailable.';
+                            break;
+                        case error.TIMEOUT:
+                            errorMsg += 'Location request timed out.';
+                            break;
+                    }
+                    alert(errorMsg);
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        } else {
+            alert('Geolocation is not supported by your browser');
+        }
+    }
+    
+    // Load faults from your Django API
+    function loadFaultsFromAPI() {
+        fetch('/api/faults/')
+            .then(response => response.json())
+            .then(data => {
+                // Clear existing markers
+                markers.forEach(marker => map.removeLayer(marker));
+                markers = [];
+                
+                // Add new markers from API
+                // Note: You'll need to add lat/lng fields to your Report model
+                data.forEach(fault => {
+                    // This assumes your fault data has lat/lng
+                    if (fault.lat && fault.lng) {
+                        const color = getMarkerColor(fault.type);
+                        const icon = createCustomIcon(color);
+                        
+                        const marker = L.marker([fault.lat, fault.lng], { icon: icon })
+                            .addTo(map)
+                            .bindPopup(`
+                                <div class="fault-popup">
+                                    <strong>${fault.icon} ${fault.title}</strong>
+                                    <p>📍 ${fault.street}</p>
+                                    <p>Status: ${fault.status}</p>
+                                </div>
+                            `);
+                        
+                        markers.push(marker);
+                    }
+                });
+            })
+            .catch(error => console.error('Error loading faults:', error));
+    }
+    
+    // Initialize map when page loads
+    document.addEventListener('DOMContentLoaded', () => {
+        initMap();
+        
+        // Optional: Load real faults from API
+        // loadFaultsFromAPI();
+        
+        // Refresh map when tab becomes visible
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && map) {
+                setTimeout(() => {
+                    map.invalidateSize();
+                }, 100);
+            }
+        });
+    });
+    
+    // Fix map size when mobile keyboard opens/closes
+    window.addEventListener('resize', () => {
+        if (map) {
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 200);
+        }
+    });
+</script>
+{% endblock %}

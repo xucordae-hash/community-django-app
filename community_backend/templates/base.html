@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="{{ lang_code }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>CommUnity - {{ t.appName }}</title>
+    {% load static %}
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <div class="phone-container">
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <div class="time">9:41</div>
+            <div class="app-header">
+                <div class="logo">
+                    <div class="logo-icon">⚡</div>
+                    <span class="logo-text">Comm<span class="logo-accent">Unity</span></span>
+                </div>
+            </div>
+            <!-- Language Selector -->
+            <div class="lang-selector" id="langSelector">
+                <button class="lang-btn" onclick="toggleLangDropdown()">🌐 {{ lang_code|upper }} ▾</button>
+                <div class="lang-dropdown" id="langDropdown" style="display: none;">
+                    <a href="?lang=en" class="lang-option">EN — English</a>
+                    <a href="?lang=zu" class="lang-option">ZU — isiZulu</a>
+                    <a href="?lang=af" class="lang-option">AF — Afrikaans</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="screen-content">
+            {% block content %}{% endblock %}
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="bottom-nav">
+            <a href="{% url 'home' %}" class="nav-item {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+                <span class="nav-icon">🏠</span>
+                <span class="nav-label">{{ t.home }}</span>
+            </a>
+            <a href="{% url 'map' %}" class="nav-item {% if request.resolver_match.url_name == 'map' %}active{% endif %}">
+                <span class="nav-icon">🗺️</span>
+                <span class="nav-label">{{ t.map }}</span>
+            </a>
+            <a href="{% url 'my_reports' %}" class="nav-item {% if request.resolver_match.url_name == 'my_reports' %}active{% endif %}">
+                <span class="nav-icon">📋</span>
+                <span class="nav-label">{{ t.myReports }}</span>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        function toggleLangDropdown() {
+            var dropdown = document.getElementById('langDropdown');
+            if (dropdown.style.display === 'none') {
+                dropdown.style.display = 'block';
+            } else {
+                dropdown.style.display = 'none';
+            }
+        }
+        
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(event) {
+            var selector = document.getElementById('langSelector');
+            if (!selector.contains(event.target)) {
+                document.getElementById('langDropdown').style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>

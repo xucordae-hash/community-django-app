@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="home-screen">
+    <!-- Alert Banner -->
+    <div id="alertBanner" class="alert-banner" {% if not show_alert %}style="display: none;"{% endif %}>
+        <span>{{ t.alertBanner }}</span>
+        <button class="dismiss-btn" onclick="document.getElementById('alertBanner').style.display='none'">✕</button>
+    </div>
+
+    <div class="home-content">
+        <!-- Report Button -->
+        <button class="report-btn" onclick="location.href='{% url 'report_fault' %}'">
+            {{ t.reportBtn }}
+        </button>
+
+        <!-- My Area Card -->
+        <div class="area-card">
+            <div class="area-header">
+                <span class="area-icon">📍</span>
+                <span class="area-title">{{ t.myArea }} — Soweto</span>
+            </div>
+            <div class="area-stats">
+                <div class="stat">
+                    <div class="stat-label">{{ t.stage }}</div>
+                    <div class="stat-value">3</div>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat">
+                    <div class="stat-label">{{ t.nextOutage }}</div>
+                    <div class="stat-value">22:00 – 00:30</div>
+                    <div class="stat-sub">Tonight</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter Row -->
+        <div class="filter-section">
+            <div class="filter-title">{{ t.nearbyFaults }}</div>
+            <div class="filter-buttons">
+                <button class="filter-btn active" data-filter="all">{{ t.filterAll }}</button>
+                <button class="filter-btn" data-filter="Electricity">{{ t.filterElec }}</button>
+                <button class="filter-btn" data-filter="Water">{{ t.filterWater }}</button>
+                <button class="filter-btn" data-filter="Road">{{ t.filterRoad }}</button>
+            </div>
+        </div>
+
+        <!-- Fault Feed -->
+        <div class="faults-feed" id="faultsFeed">
+            {% for fault in faults %}
+            <div class="fault-card" data-type="{{ fault.type }}" style="border-left-color: {{ fault.color }}">
+                <div class="fault-icon" style="background: {{ fault.color }}18">{{ fault.icon }}</div>
+                <div class="fault-details">
+                    <div class="fault-title">{{ fault.title }}</div>
+                    <div class="fault-location">📍 {{ fault.street }}</div>
+                    <div class="fault-status">
+                        <span class="status-dot" style="background: 
+                            {% if fault.status == 'Submitted' %}#9C27B0
+                            {% elif fault.status == 'Acknowledged' %}#FF9800
+                            {% elif fault.status == 'In Progress' %}#2196F3
+                            {% elif fault.status == 'Resolved' %}#4CAF50
+                            {% endif %}"></span>
+                        <span>{{ fault.status }}</span>
+                    </div>
+                </div>
+                <div class="fault-time">{{ fault.time }} {{ t.reportedAgo }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+    // Filter functionality
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            
+            const filter = this.dataset.filter;
+            document.querySelectorAll('.fault-card').forEach(card => {
+                if (filter === 'all' || card.dataset.type === filter) {
+                    card.style.display = 'flex';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}
